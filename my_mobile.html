@@ -1,83 +1,928 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profil Pribadi</title>
+    <title>MP5 Submachine Gun Interactive Animation</title>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=VT323&display=swap');
-        
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
         }
-        
+
         body {
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            background: #f0f0f0;
-            font-family: 'VT323', monospace;
-        }
-        
-        .profile-card {
-            width: 320px;
-            background: #6b6b6b;
-            border-radius: 30px;
-            padding: 25px 20px 20px 20px;
-            text-align: center;
-            box-shadow: 0 10px 50px #000000;
-            border: solid 2px black;
-        }
-        
-        .image-container {
-            width: 220px;
-            height: 220px;
-            margin: 0 auto 20px auto;
-            border-radius: 20px;
-            border: 4px solid #c3c3c3;
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #0d0d0d 0%, #1a1a1a 50%, #0f0f0f 100%);
+            height: 100vh;
             overflow: hidden;
-            background: #fff;
+            position: relative;
+            color: #00ff41;
         }
-        
-        .image-container img {
+
+        /* Scanline effect */
+        .scanlines {
+            position: fixed;
+            top: 0;
+            left: 0;
             width: 100%;
             height: 100%;
-            object-fit: cover;
-            image-rendering: pixelated;
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.1) 50%,
+                rgba(0,0,0,0.1)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 10;
         }
-        
-        .name {
-            font-size: 28px;
+
+        /* Top HUD - Ammo Counter */
+        .hud-top {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            z-index: 100;
+        }
+
+        .ammo-display {
+            background: rgba(0, 20, 0, 0.9);
+            border: 2px solid #00ff41;
+            border-radius: 10px;
+            padding: 15px 30px;
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+        }
+
+        .ammo-label {
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            color: #00aa2a;
+            margin-bottom: 5px;
+        }
+
+        .ammo-count {
+            font-size: 48px;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(0, 255, 65, 0.8);
+            transition: all 0.1s;
+        }
+
+        .ammo-count.low {
+            color: #ff0040;
+            text-shadow: 0 0 10px rgba(255, 0, 64, 0.8);
+            border-color: #ff0040;
+        }
+
+        .ammo-count.empty {
+            color: #ff0040;
+            animation: blink 0.5s infinite;
+        }
+
+        @keyframes blink {
+            0%, 50% { opacity: 1; }
+            51%, 100% { opacity: 0.3; }
+        }
+
+        /* Info Panel */
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 10, 0, 0.95);
+            border: 1px solid #00ff41;
+            border-radius: 5px;
+            padding: 20px;
+            width: 280px;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.2);
+            z-index: 100;
+        }
+
+        .info-title {
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #00ff41;
+            color: #00ff41;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-size: 13px;
+        }
+
+        .stat-label {
+            color: #00aa2a;
+        }
+
+        .stat-value {
             color: #fff;
-            text-shadow: 
-                -2px -2px 0 #000,
-                2px -2px 0 #000,
-                -2px 2px 0 #000,
-                2px 2px 0 #000;
-            margin-bottom: 30px;
+            font-weight: bold;
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 5px;
+            background: #00ff41;
+            box-shadow: 0 0 5px #00ff41;
+        }
+
+        .status-indicator.safety-on {
+            background: #ffaa00;
+            box-shadow: 0 0 5px #ffaa00;
+        }
+
+        .status-indicator.jam {
+            background: #ff0040;
+            box-shadow: 0 0 5px #ff0040;
+        }
+
+        /* Weapon Container */
+        .weapon-container {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 600px;
+            height: 300px;
+            perspective: 1000px;
+            z-index: 50;
+        }
+
+        .weapon {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+            transition: transform 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+        }
+
+        .weapon.recoil {
+            animation: recoil 0.1s ease-out;
+        }
+
+        .weapon.inspect {
+            animation: inspect 3s ease-in-out;
+        }
+
+        .weapon.reload {
+            animation: reload 2s ease-in-out;
+        }
+
+        @keyframes recoil {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-20px, -10px) rotate(-5deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+
+        @keyframes inspect {
+            0% { transform: rotateY(0deg) rotateX(0deg); }
+            25% { transform: rotateY(45deg) rotateX(10deg) translateZ(50px); }
+            50% { transform: rotateY(-30deg) rotateX(-5deg) translateZ(100px); }
+            75% { transform: rotateY(20deg) rotateX(5deg) translateZ(50px); }
+            100% { transform: rotateY(0deg) rotateX(0deg); }
+        }
+
+        @keyframes reload {
+            0% { transform: rotateZ(0deg); }
+            30% { transform: rotateZ(-45deg) translateY(50px); }
+            60% { transform: rotateZ(-45deg) translateY(50px); }
+            100% { transform: rotateZ(0deg); }
+        }
+
+        /* MP5 Parts constructed with CSS */
+        .mp5-body {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 400px;
+            height: 120px;
+        }
+
+        .receiver {
+            position: absolute;
+            top: 20px;
+            left: 50px;
+            width: 200px;
+            height: 60px;
+            background: linear-gradient(to bottom, #2a2a2a, #1a1a1a);
+            border-radius: 5px;
+            box-shadow: inset 0 2px 5px rgba(255,255,255,0.1);
+        }
+
+        .receiver::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 20px;
+            width: 150px;
+            height: 8px;
+            background: #111;
+            border-radius: 2px;
+        }
+
+        .magazine {
+            position: absolute;
+            top: 75px;
+            left: 120px;
+            width: 60px;
+            height: 100px;
+            background: linear-gradient(to right, #1a1a1a, #2a2a2a, #1a1a1a);
+            border-radius: 0 0 5px 5px;
+            border: 1px solid #333;
+            transform-origin: top center;
+            transition: transform 0.3s;
+        }
+
+        .magazine.eject {
+            transform: translateY(50px) rotateX(30deg);
+            opacity: 0;
+        }
+
+        .barrel {
+            position: absolute;
+            top: 35px;
+            left: 250px;
+            width: 120px;
+            height: 30px;
+            background: linear-gradient(to bottom, #333, #1a1a1a);
+            border-radius: 0 15px 15px 0;
+        }
+
+        .barrel::after {
+            content: '';
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 26px;
+            background: #000;
+            border-radius: 0 10px 10px 0;
+        }
+
+        .handguard {
+            position: absolute;
+            top: 30px;
+            left: 180px;
+            width: 80px;
+            height: 40px;
+            background: repeating-linear-gradient(
+                90deg,
+                #222,
+                #222 5px,
+                #2a2a2a 5px,
+                #2a2a2a 10px
+            );
+            border-radius: 5px;
+        }
+
+        .stock {
+            position: absolute;
+            top: 30px;
+            left: 0;
+            width: 60px;
+            height: 50px;
+            background: linear-gradient(to right, #1a1a1a, #2a2a2a);
+            border-radius: 5px 0 0 5px;
+        }
+
+        .stock::after {
+            content: '';
+            position: absolute;
+            left: -10px;
+            top: 5px;
+            width: 10px;
+            height: 40px;
+            background: #111;
+            border-radius: 3px 0 0 3px;
+        }
+
+        .sight {
+            position: absolute;
+            top: 5px;
+            left: 150px;
+            width: 40px;
+            height: 15px;
+            background: #222;
+            border-radius: 3px 3px 0 0;
+        }
+
+        .trigger-guard {
+            position: absolute;
+            top: 80px;
+            left: 200px;
+            width: 30px;
+            height: 25px;
+            border: 3px solid #333;
+            border-bottom: none;
+            border-radius: 10px 10px 0 0;
+        }
+
+        .trigger {
+            position: absolute;
+            top: 83px;
+            left: 208px;
+            width: 4px;
+            height: 20px;
+            background: #444;
+            border-radius: 2px;
+            transform-origin: top center;
+            transition: transform 0.1s;
+        }
+
+        .trigger.active {
+            transform: rotate(20deg);
+        }
+
+        .grip {
+            position: absolute;
+            top: 80px;
+            left: 180px;
+            width: 40px;
+            height: 60px;
+            background: linear-gradient(to right, #1a1a1a, #252525);
+            border-radius: 0 0 10px 10px;
+            transform: rotate(-10deg);
+            transform-origin: top center;
+        }
+
+        .selector-switch {
+            position: absolute;
+            top: 45px;
+            left: 80px;
+            width: 15px;
+            height: 15px;
+            background: #444;
+            border-radius: 50%;
+            border: 2px solid #222;
+        }
+
+        .selector-switch.safe {
+            transform: rotate(0deg);
+            background: #ffaa00;
+        }
+
+        .selector-switch.semi {
+            transform: rotate(45deg);
+            background: #00ff41;
+        }
+
+        .selector-switch.auto {
+            transform: rotate(90deg);
+            background: #ff0040;
+        }
+
+        /* Muzzle Flash */
+        .muzzle-flash {
+            position: absolute;
+            top: 50%;
+            right: -80px;
+            transform: translateY(-50%);
+            width: 100px;
+            height: 60px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .muzzle-flash.active {
+            animation: flash 0.1s ease-out;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0; transform: translateY(-50%) scale(0.5); }
+            50% { opacity: 1; transform: translateY(-50%) scale(1.2); }
+            100% { opacity: 0; transform: translateY(-50%) scale(1); }
+        }
+
+        .flash-core {
+            position: absolute;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 60px;
+            height: 30px;
+            background: radial-gradient(ellipse at center, #fff 0%, #ffaa00 40%, transparent 70%);
+            border-radius: 50%;
+            filter: blur(2px);
+        }
+
+        .flash-rays {
+            position: absolute;
+            right: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 80px;
+            height: 50px;
+        }
+
+        .flash-rays::before,
+        .flash-rays::after {
+            content: '';
+            position: absolute;
+            background: linear-gradient(to right, transparent, #ffaa00, transparent);
+        }
+
+        .flash-rays::before {
+            width: 100%;
+            height: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .flash-rays::after {
+            width: 4px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        /* Shell Casings Canvas */
+        #particles {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 60;
+        }
+
+        /* Controls */
+        .controls {
+            position: absolute;
+            bottom: 40px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            z-index: 100;
+        }
+
+        .btn {
+            background: rgba(0, 20, 0, 0.9);
+            border: 2px solid #00ff41;
+            color: #00ff41;
+            padding: 15px 30px;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s;
+            box-shadow: 0 0 10px rgba(0, 255, 65, 0.2);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn:hover:not(:disabled) {
+            background: rgba(0, 255, 65, 0.2);
+            box-shadow: 0 0 20px rgba(0, 255, 65, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .btn:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            border-color: #555;
+            color: #555;
+        }
+
+        .btn.fire {
+            background: rgba(255, 0, 64, 0.2);
+            border-color: #ff0040;
+            color: #ff0040;
+        }
+
+        .btn.fire:hover:not(:disabled) {
+            background: rgba(255, 0, 64, 0.4);
+            box-shadow: 0 0 20px rgba(255, 0, 64, 0.6);
+        }
+
+        .btn.reload {
+            background: rgba(0, 170, 255, 0.2);
+            border-color: #00aaff;
+            color: #00aaff;
+        }
+
+        .btn.reload:hover:not(:disabled) {
+            background: rgba(0, 170, 255, 0.4);
+            box-shadow: 0 0 20px rgba(0, 170, 255, 0.6);
+        }
+
+        /* Smoke effect */
+        .smoke {
+            position: absolute;
+            right: -50px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 100px;
+            height: 100px;
+            background: radial-gradient(circle, rgba(255,255,255,0.3) 0%, transparent 70%);
+            border-radius: 50%;
+            opacity: 0;
+            filter: blur(10px);
+        }
+
+        .smoke.active {
+            animation: smoke-puff 0.5s ease-out forwards;
+        }
+
+        @keyframes smoke-puff {
+            0% { opacity: 0; transform: translateY(-50%) scale(0.5); }
+            50% { opacity: 0.6; }
+            100% { opacity: 0; transform: translateY(-100%) scale(2); }
+        }
+
+        /* Tactical overlay text */
+        .overlay-text {
+            position: absolute;
+            bottom: 100px;
+            left: 20px;
+            font-size: 11px;
+            color: rgba(0, 255, 65, 0.5);
+            text-transform: uppercase;
             letter-spacing: 1px;
+            z-index: 90;
         }
-        
-        .subtitle {
-            font-size: 16px;
-            color: #fff;
-            opacity: 0.9;
-            font-family: sans-serif;
-            font-weight: 300;
+
+        .warning {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 72px;
+            color: #ff0040;
+            text-shadow: 0 0 20px rgba(255, 0, 64, 0.8);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 200;
+            font-weight: bold;
+            letter-spacing: 10px;
+        }
+
+        .warning.show {
+            animation: warning-pulse 0.5s ease-in-out;
+        }
+
+        @keyframes warning-pulse {
+            0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
         }
     </style>
 </head>
 <body>
-    <div class="profile-card">
-        <div class="image-container">
-            <!-- Ganti src dengan URL gambar profil Anda -->
-            <img src="pixel.jpg" alt="Profil">
+    <div class="scanlines"></div>
+    
+    <!-- HUD Elements -->
+    <div class="hud-top">
+        <div class="ammo-display">
+            <div class="ammo-label">Ammunition</div>
+            <div class="ammo-count" id="ammoCount">30 / 30</div>
         </div>
-        <div class="name">NAMA: Vli_inoa</div>
-        <div class="subtitle">propil pribadi</div>
     </div>
+
+    <div class="info-panel">
+        <div class="info-title">Weapon Stats</div>
+        <div class="stat-row">
+            <span class="stat-label">Weapon:</span>
+            <span class="stat-value">HK MP5A3</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Caliber:</span>
+            <span class="stat-value">9x19mm Parabellum</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Rate of Fire:</span>
+            <span class="stat-value">800 RPM</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Weight:</span>
+            <span class="stat-value">2.88 kg</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Eff. Range:</span>
+            <span class="stat-value">200m</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Status:</span>
+            <span class="stat-value">
+                <span class="status-indicator" id="statusIndicator"></span>
+                <span id="statusText">READY</span>
+            </span>
+        </div>
+    </div>
+
+    <div class="overlay-text">
+        TACTICAL INTERFACE v2.4<br>
+        SECURE CONNECTION ESTABLISHED<br>
+        SYSTEM ONLINE
+    </div>
+
+    <div class="warning" id="warning">SAFETY ON</div>
+
+    <!-- Particle Canvas -->
+    <canvas id="particles"></canvas>
+
+    <!-- Weapon Container -->
+    <div class="weapon-container">
+        <div class="weapon" id="weapon">
+            <div class="mp5-body">
+                <div class="stock"></div>
+                <div class="receiver">
+                    <div class="selector-switch semi" id="selector"></div>
+                </div>
+                <div class="sight"></div>
+                <div class="handguard"></div>
+                <div class="barrel"></div>
+                <div class="grip"></div>
+                <div class="trigger-guard"></div>
+                <div class="trigger" id="trigger"></div>
+                <div class="magazine" id="magazine"></div>
+                
+                <div class="muzzle-flash" id="muzzleFlash">
+                    <div class="flash-core"></div>
+                    <div class="flash-rays"></div>
+                </div>
+                <div class="smoke" id="smoke"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button class="btn fire" id="fireBtn" onclick="fireWeapon()">Fire</button>
+        <button class="btn reload" id="reloadBtn" onclick="reloadWeapon()">Reload</button>
+        <button class="btn" id="safetyBtn" onclick="toggleSafety()">Toggle Safety</button>
+        <button class="btn" id="inspectBtn" onclick="inspectWeapon()">Inspect Weapon</button>
+    </div>
+
+    <script>
+        // Weapon State
+        let state = {
+            ammo: 30,
+            maxAmmo: 30,
+            safety: false,
+            reloading: false,
+            inspecting: false,
+            lastFire: 0
+        };
+
+        // DOM Elements
+        const ammoDisplay = document.getElementById('ammoCount');
+        const weapon = document.getElementById('weapon');
+        const magazine = document.getElementById('magazine');
+        const muzzleFlash = document.getElementById('muzzleFlash');
+        const smoke = document.getElementById('smoke');
+        const trigger = document.getElementById('trigger');
+        const selector = document.getElementById('selector');
+        const statusText = document.getElementById('statusText');
+        const statusIndicator = document.getElementById('statusIndicator');
+        const warning = document.getElementById('warning');
+        const canvas = document.getElementById('particles');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas size
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // Shell casings array
+        let shells = [];
+
+        class ShellCasing {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 10 - 5;
+                this.vy = (Math.random() * -5) - 5;
+                this.gravity = 0.5;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.5;
+                this.color = '#FFD700';
+                this.life = 100;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += this.gravity;
+                this.rotation += this.rotationSpeed;
+                this.life--;
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                ctx.fillStyle = this.color;
+                ctx.fillRect(-3, -6, 6, 12);
+                ctx.restore();
+            }
+        }
+
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            for (let i = shells.length - 1; i >= 0; i--) {
+                shells[i].update();
+                shells[i].draw();
+                if (shells[i].life <= 0 || shells[i].y > canvas.height) {
+                    shells.splice(i, 1);
+                }
+            }
+            
+            requestAnimationFrame(animateParticles);
+        }
+
+        animateParticles();
+
+        function updateAmmoDisplay() {
+            ammoDisplay.textContent = `${state.ammo} / ${state.maxAmmo}`;
+            
+            if (state.ammo === 0) {
+                ammoDisplay.classList.add('empty');
+                ammoDisplay.classList.remove('low');
+            } else if (state.ammo <= 5) {
+                ammoDisplay.classList.add('low');
+                ammoDisplay.classList.remove('empty');
+            } else {
+                ammoDisplay.classList.remove('low', 'empty');
+            }
+        }
+
+        function updateStatus(text, type = 'normal') {
+            statusText.textContent = text;
+            statusIndicator.className = 'status-indicator';
+            
+            if (type === 'safety') {
+                statusIndicator.classList.add('safety-on');
+            } else if (type === 'jam') {
+                statusIndicator.classList.add('jam');
+            }
+        }
+
+        function fireWeapon() {
+            if (state.safety) {
+                warning.textContent = 'SAFETY ON';
+                warning.classList.add('show');
+                setTimeout(() => warning.classList.remove('show'), 500);
+                return;
+            }
+            
+            if (state.reloading || state.inspecting) return;
+            if (state.ammo <= 0) {
+                warning.textContent = 'EMPTY';
+                warning.classList.add('show');
+                setTimeout(() => warning.classList.remove('show'), 500);
+                return;
+            }
+
+            const now = Date.now();
+            if (now - state.lastFire < 75) return; // 800 RPM limit
+            state.lastFire = now;
+
+            // Decrease ammo
+            state.ammo--;
+            updateAmmoDisplay();
+
+            // Visual effects
+            weapon.classList.remove('recoil');
+            void weapon.offsetWidth; // Trigger reflow
+            weapon.classList.add('recoil');
+            
+            muzzleFlash.classList.remove('active');
+            void muzzleFlash.offsetWidth;
+            muzzleFlash.classList.add('active');
+            
+            smoke.classList.remove('active');
+            void smoke.offsetWidth;
+            smoke.classList.add('active');
+
+            trigger.classList.add('active');
+            setTimeout(() => trigger.classList.remove('active'), 100);
+
+            // Spawn shell casing
+            const rect = weapon.getBoundingClientRect();
+            shells.push(new ShellCasing(rect.left + 200, rect.top + 100));
+
+            updateStatus('FIRING', 'jam');
+
+            // Reset status after firing
+            setTimeout(() => {
+                if (!state.safety) updateStatus('READY');
+            }, 100);
+        }
+
+        function reloadWeapon() {
+            if (state.reloading || state.inspecting || state.ammo === state.maxAmmo) return;
+            
+            state.reloading = true;
+            updateStatus('RELOADING', 'safety');
+            
+            // Disable buttons
+            document.getElementById('fireBtn').disabled = true;
+            document.getElementById('safetyBtn').disabled = true;
+            
+            // Animation sequence
+            weapon.classList.add('reload');
+            magazine.classList.add('eject');
+            
+            setTimeout(() => {
+                magazine.classList.remove('eject');
+                state.ammo = state.maxAmmo;
+                updateAmmoDisplay();
+                
+                setTimeout(() => {
+                    weapon.classList.remove('reload');
+                    state.reloading = false;
+                    document.getElementById('fireBtn').disabled = false;
+                    document.getElementById('safetyBtn').disabled = false;
+                    updateStatus(state.safety ? 'SAFE' : 'READY', state.safety ? 'safety' : 'normal');
+                }, 500);
+            }, 1000);
+        }
+
+        function toggleSafety() {
+            if (state.reloading || state.inspecting) return;
+            
+            state.safety = !state.safety;
+            
+            if (state.safety) {
+                selector.classList.remove('semi');
+                selector.classList.add('safe');
+                updateStatus('SAFE', 'safety');
+                document.getElementById('fireBtn').disabled = true;
+            } else {
+                selector.classList.remove('safe');
+                selector.classList.add('semi');
+                updateStatus('READY');
+                document.getElementById('fireBtn').disabled = false;
+            }
+        }
+
+        function inspectWeapon() {
+            if (state.reloading || state.inspecting) return;
+            
+            state.inspecting = true;
+            updateStatus('INSPECTING', 'safety');
+            
+            document.getElementById('fireBtn').disabled = true;
+            document.getElementById('reloadBtn').disabled = true;
+            document.getElementById('safetyBtn').disabled = true;
+            
+            weapon.classList.add('inspect');
+            
+            setTimeout(() => {
+                weapon.classList.remove('inspect');
+                state.inspecting = false;
+                document.getElementById('fireBtn').disabled = state.safety;
+                document.getElementById('reloadBtn').disabled = false;
+                document.getElementById('safetyBtn').disabled = false;
+                updateStatus(state.safety ? 'SAFE' : 'READY', state.safety ? 'safety' : 'normal');
+            }, 3000);
+        }
+
+        // Keyboard controls
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                fireWeapon();
+            } else if (e.code === 'KeyR') {
+                reloadWeapon();
+            } else if (e.code === 'KeyS') {
+                toggleSafety();
+            } else if (e.code === 'KeyI') {
+                inspectWeapon();
+            }
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        });
+
+        // Initialize
+        updateAmmoDisplay();
+        updateStatus('READY');
+    </script>
 </body>
 </html>
